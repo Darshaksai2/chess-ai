@@ -24,7 +24,7 @@ def get_gemini_commentary(board_fen, last_move, move_number, game_status):
         return "Gemini API key not set. Add GEMINI_API_KEY to your .env file."
 
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        model = genai.GenerativeModel("gemini-2.0-flash")
 
         prompt = f"""You are an enthusiastic chess commentator. 
         
@@ -53,7 +53,7 @@ def get_gemini_hint(board_fen, player_color):
         return "Add your GEMINI_API_KEY to get AI hints!"
 
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        model = genai.GenerativeModel("gemini-2.0-flash")
 
         prompt = f"""You are a chess coach helping a {player_color} player.
 
@@ -78,7 +78,7 @@ def get_game_analysis(moves_history, winner):
         return "Add your GEMINI_API_KEY for game analysis!"
 
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        model = genai.GenerativeModel("gemini-2.0-flash")
 
         moves_str = ", ".join(moves_history[-10:]) if moves_history else "No moves"
 
