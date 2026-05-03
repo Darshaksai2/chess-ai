@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess AI — Powered by Gemini</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --panel: #1a1a26;
+      --border: #2a2a40;
+      --gold: #c9a84c;
+      --gold-light: #e8c97a;
+      --cream: #f5f0e8;
+      --muted: #6b6b8a;
+      --accent: #7c6af5;
+      --danger: #e05c5c;
+      --success: #5ce08a;
+      --white-piece: #f5f0e8;
+      --black-piece: #1a1a26;
+      --light-sq: #e8d5a3;
+      --dark-sq: #7c5c3a;
+      --highlight: rgba(201, 168, 76, 0.45);
+      --legal: rgba(124, 106, 245, 0.35);
+      --last-move: rgba(92, 224, 138, 0.25);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--cream);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Ambient background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -20%;
+      width: 60%;
+      height: 80%;
+      background: radial-gradient(ellipse, rgba(201,168,76,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -30%;
+      right: -10%;
+      width: 50%;
+      height: 70%;
+      background: radial-gradient(ellipse, rgba(124,106,245,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      padding: 1.5rem 2.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      z-index: 10;
+      background: rgba(10,10,15,0.8);
+      backdrop-filter: blur(12px);
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: -0.02em;
+    }
+    .logo span { color: var(--cream); font-weight: 400; }
+
+    .header-badge {
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.3rem 0.8rem;
+      border-radius: 2rem;
+    }
+
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 280px 1fr 280px;
+      gap: 0;
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    /* ── Side Panels ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .panel-header::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--gold);
+      border-radius: 50%;
+    }
+
+    .panel-body { padding: 1.25rem; }
+
+    /* Game Controls */
+    .controls { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .color-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .color-btn {
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .color-btn.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(201,168,76,0.08);
+    }
+    .color-btn:hover:not(.active) {
+      border-color: var(--muted);
+      color: var(--cream);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--cream);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+    .btn:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-primary {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: var(--bg);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--gold-light); border-color: var(--gold-light); color: var(--bg); }
+    .btn-ghost { border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { border-color: var(--border); color: var(--cream); }
+
+    /* Eval bar */
+    .eval-section { margin-bottom: 1rem; }
+    .eval-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    .eval-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .eval-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cream), var(--gold));
+      border-radius: 4px;
+      transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+      width: 50%;
+    }
+    .eval-value {
+      font-size: 0.7rem;
+      color: var(--gold);
+      text-align: right;
+      margin-top: 0.3rem;
+    }
+
+    /* Status */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.8rem;
+      border-radius: 2rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-bottom: 1rem;
+      width: 100%;
+      justify-content: center;
+    }
+    .status-badge.active { border-color: var(--success); color: var(--success); }
+    .status-badge.check { border-color: var(--danger); color: var(--danger); }
+    .status-badge.over { border-color: var(--gold); color: var(--gold); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    /* Move History */
+    .move-history {
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .move-row {
+      display: grid;
+      grid-template-columns: 24px 1fr 1fr;
+      gap: 0.25rem;
+      padding: 0.15rem 0;
+    }
+    .move-row:hover { color: var(--cream); }
+    .move-num { color: var(--border); }
+    .move-white { color: var(--cream); }
+    .move-black { color: var(--muted); }
+
+    /* Commentary */
+    .commentary-box {
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.75rem;
+      line-height: 1.7;
+      color: var(--cream);
+      min-height: 80px;
+      border-left: 2px solid var(--gold);
+      position: relative;
+      overflow: hidden;
+    }
+    .commentary-box.loading::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(201,168,76,0.05), transparent);
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .gemini-badge {
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .gemini-badge::before {
+      content: '✦';
+      font-size: 0.55rem;
+    }
+
+    /* ── Chess Board ── */
+    .board-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .board-wrap {
+      position: relative;
+      user-select: none;
+    }
+
+    .board-labels-top,
+    .board-labels-bottom {
+      display: flex;
+      padding: 0 28px;
+    }
+
+    .board-labels-left,
+    .board-labels-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      padding: 4px 0;
+    }
+
+    .board-label {
+      font-size: 0.6rem;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+
+    .board-label-file {
+      flex: 1;
+      text-align: center;
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .board-inner {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 2px solid var(--gold);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(201,168,76,0.1), 0 20px 60px rgba(0,0,0,0.5);
+      width: 520px;
+      height: 520px;
+    }
+
+    .square {
+      width: 65px;
+      height: 65px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.1s;
+    }
+
+    .square.light { background: var(--light-sq); }
+    .square.dark { background: var(--dark-sq); }
+    .square.highlighted { background: var(--highlight) !important; }
+    .square.legal-move::after {
+      content: '';
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--legal);
+      border: 2px solid rgba(124,106,245,0.6);
+      position: absolute;
+    }
+    .square.legal-capture::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 3px solid rgba(124,106,245,0.7);
+      border-radius: 2px;
+    }
+    .square.last-move { background: var(--last-move) !important; }
+
+    /* Pieces */
+    .piece {
+      font-size: 42px;
+      line-height: 1;
+      cursor: grab;
+      transition: transform 0.1s;
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+    }
+    .piece:hover { transform: scale(1.1); }
+    .piece.selected { transform: scale(1.15); filter: drop-shadow(0 4px 12px rgba(201,168,76,0.6)); }
+
+    /* Turn indicator */
+    .turn-indicator {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      width: 100%;
+      max-width: 520px;
+    }
+    .turn-pawn {
+      font-size: 1.3rem;
+      filter: drop-shadow(0 0 6px var(--gold));
+    }
+    .turn-text { flex: 1; }
+    .thinking-dots span {
+      animation: blink 1.2s infinite;
+      opacity: 0;
+    }
+    .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
+    }
+
+    /* Hint box */
+    .hint-box {
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: var(--cream);
+      border-left: 2px solid var(--accent);
+      display: none;
+    }
+    .hint-box.visible { display: block; }
+
+    /* Game over overlay */
+    #game-over-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    #game-over-overlay.visible { display: flex; }
+
+    .game-over-card {
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 2.5rem;
+      max-width: 480px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 0 80px rgba(201,168,76,0.15);
+      animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .game-over-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .game-over-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 0.5rem;
+    }
+    .game-over-subtitle { color: var(--muted); font-size: 0.8rem; margin-bottom: 1.5rem; }
+    .game-over-analysis {
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.75rem;
+      line-height: 1.7;
+      color: var(--cream);
+      text-align: left;
+      margin-bottom: 1.5rem;
+      border-left: 2px solid var(--gold);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .main { grid-template-columns: 1fr; padding: 1rem; }
+      #chess-board { width: 360px; height: 360px; }
+      .square { width: 45px; height: 45px; }
+      .piece { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">♔ Chess<span>AI</span></div>
+  <div class="header-badge">Gemini + Minimax Engine</div>
+</header>
+
+<div class="main">
+  <!-- LEFT PANEL -->
+  <div style="display:flex;flex-direction:column;gap:1.25rem;">
+    <div class="panel">
+      <div class="panel-header">Game Setup</div>
+      <div class="panel-body">
+        <div class="controls">
+          <div style="font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem;">Play as</div>
+          <div class="color-selector">
+            <button class="color-btn active" id="btn-white" onclick="setColor('white')">♙ White</button>
+            <button class="color-btn" id="btn-black" onclick="setColor('black')">♟ Black</button>
+          </div>
+          <button class="btn btn-primary" onclick="startGame()">New Game</button>
+          <button class="btn" onclick="undoMove()">↩ Undo Move</button>
+          <button class="btn btn-ghost" onclick="getHint()">✦ Get Hint</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">Position Eval</div>
+      <div class="panel-body">
+        <div class="eval-section">
+          <div class="eval-label">White ←→ Black</div>
+          <div class="eval-bar"><div class="eval-fill" id="eval-fill"></div></div>
+          <div class="eval-value" id="eval-value">0.0</div>
+        </div>
+        <div id="status-badge" class="status-badge">
+          <div class="status-dot"></div>
+          <span id="status-text">Start a game</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">Hint</div>
+      <div class="panel-body">
+        <div id="hint-box" class="hint-box">
+          <div class="gemini-badge">Gemini Coach</div>
+          <div id="hint-text"></div>
+        </div>
+        <div id="hint-placeholder" style="font-size:0.72rem;color:var(--muted);">Click "Get Hint" for AI coaching</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: BOARD -->
+  <div class="board-container">
+    <div class="board-wrap">
+      <div class="board-labels-top" id="file-labels-top">
+        <div style="width:24px"></div>
+        <div class="board-label-file">a</div>
+        <div class="board-label-file">b</div>
+        <div class="board-label-file">c</div>
+        <div class="board-label-file">d</div>
+        <div class="board-label-file">e</div>
+        <div class="board-label-file">f</div>
+        <div class="board-label-file">g</div>
+        <div class="board-label-file">h</div>
+      </div>
+      <div class="board-inner">
+        <div class="board-labels-left" id="rank-labels-left">
+          <div class="board-label">8</div>
+          <div class="board-label">7</div>
+          <div class="board-label">6</div>
+          <div class="board-label">5</div>
+          <div class="board-label">4</div>
+          <div class="board-label">3</div>
+          <div class="board-label">2</div>
+          <div class="board-label">1</div>
+        </div>
+        <div id="chess-board"></div>
+        <div class="board-labels-right" id="rank-labels-right">
+          <div class="board-label">8</div>
+          <div class="board-label">7</div>
+          <div class="board-label">6</div>
+          <div class="board-label">5</div>
+          <div class="board-label">4</div>
+          <div class="board-label">3</div>
+          <div class="board-label">2</div>
+          <div class="board-label">1</div>
+        </div>
+      </div>
+      <div class="board-labels-bottom">
+        <div style="width:24px"></div>
+        <div class="board-label-file">a</div>
+        <div class="board-label-file">b</div>
+        <div class="board-label-file">c</div>
+        <div class="board-label-file">d</div>
+        <div class="board-label-file">e</div>
+        <div class="board-label-file">f</div>
+        <div class="board-label-file">g</div>
+        <div class="board-label-file">h</div>
+      </div>
+    </div>
+
+    <div class="turn-indicator" id="turn-indicator">
+      <span class="turn-pawn" id="turn-pawn">♟</span>
+      <span class="turn-text" id="turn-text">Start a new game to play</span>
+      <span id="thinking-indicator" class="thinking-dots" style="display:none;">
+        <span>.</span><span>.</span><span>.</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div style="display:flex;flex-direction:column;gap:1.25rem;">
+    <div class="panel">
+      <div class="panel-header">Gemini Commentary</div>
+      <div class="panel-body">
+        <div class="gemini-badge">Live AI Analysis</div>
+        <div class="commentary-box" id="commentary-box">
+          Waiting for the game to begin...
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">Move History</div>
+      <div class="panel-body">
+        <div class="move-history" id="move-history">
+          <div style="color:var(--muted);font-size:0.7rem;">No moves yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div id="game-over-overlay">
+  <div class="game-over-card">
+    <div class="game-over-icon" id="game-over-icon">♔</div>
+    <div class="game-over-title" id="game-over-title">Game Over</div>
+    <div class="game-over-subtitle" id="game-over-subtitle"></div>
+    <div class="game-over-analysis" id="game-over-analysis"></div>
+    <button class="btn btn-primary" onclick="closeOverlay(); startGame();" style="margin-bottom:0.5rem;">Play Again</button>
+    <button class="btn btn-ghost" onclick="closeOverlay()">Review Board</button>
+  </div>
+</div>
+
+<script>
+  // ── State ──
+  const SESSION_ID = 'sess_' + Math.random().toString(36).slice(2);
+  let boardData = {};
+  let selectedSquare = null;
+  let legalMoves = [];
+  let lastMove = { from: null, to: null };
+  let playerColor = 'white';
+  let gameActive = false;
+  let movesHistory = [];
+
+  const PIECE_UNICODE = {
+    'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘', 'P': '♙',
+    'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟',
+  };
+
+  // ── API ──
+  async function api(path, body = null) {
+    const opts = {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-Session-ID': SESSION_ID },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(path, opts);
+    return res.json();
+  }
+
+  // ── Color / Setup ──
+  function setColor(color) {
+    playerColor = color;
+    document.getElementById('btn-white').classList.toggle('active', color === 'white');
+    document.getElementById('btn-black').classList.toggle('active', color === 'black');
+  }
+
+  async function startGame() {
+    const data = await api('/api/new_game', { player_color: playerColor });
+    if (!data.success) return;
+    gameActive = true;
+    movesHistory = [];
+    boardData = data.board;
+    lastMove = { from: null, to: null };
+    if (data.ai_move) {
+      const fm = data.ai_move.slice(0, 2), to = data.ai_move.slice(2, 4);
+      lastMove = { from: squareToPos(fm), to: squareToPos(to) };
+    }
+    renderBoard(data.board);
+    updateStatus(data.status, data.turn);
+    updateEval(0);
+    updateMoveHistory([]);
+    setCommentary('Game started! Make your move.', false);
+    document.getElementById('hint-box').classList.remove('visible');
+    document.getElementById('hint-placeholder').style.display = 'block';
+  }
+
+  // ── Board Rendering ──
+  function squareToPos(uci) {
+    const file = uci.charCodeAt(0) - 97;
+    const rank = parseInt(uci[1]) - 1;
+    const row = 7 - rank;
+    return `${row},${file}`;
+  }
+
+  function posToUci(row, col) {
+    const file = String.fromCharCode(97 + col);
+    const rank = 8 - row;
+    return `${file}${rank}`;
+  }
+
+  function renderBoard(board) {
+    const el = document.getElementById('chess-board');
+    el.innerHTML = '';
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const sq = document.createElement('div');
+        const key = `${row},${col}`;
+        const isLight = (row + col) % 2 === 0;
+        sq.className = `square ${isLight ? 'light' : 'dark'}`;
+        sq.dataset.row = row;
+        sq.dataset.col = col;
+
+        // Highlights
+        if (selectedSquare === key) sq.classList.add('highlighted');
+        if (lastMove.from === key || lastMove.to === key) sq.classList.add('last-move');
+        const uci = posToUci(row, col);
+        if (legalMoves.includes(uci + uci.slice(2))) {
+          // won't match; handled below
+        }
+
+        const piece = board[key];
+        if (piece) {
+          const p = document.createElement('span');
+          p.className = 'piece';
+          p.textContent = PIECE_UNICODE[piece.symbol] || piece.symbol;
+          if (selectedSquare === key) p.classList.add('selected');
+          sq.appendChild(p);
+        }
+
+        sq.addEventListener('click', () => onSquareClick(row, col));
+        el.appendChild(sq);
+      }
+    }
+
+    // Highlight legal move targets
+    legalMoves.forEach(m => {
+      const from = m.slice(0, 2);
+      const to = m.slice(2, 4);
+      if (selectedSquare && from === posToUci(...selectedSquare.split(',').map(Number))) {
+        const toRow = 7 - (parseInt(to[1]) - 1);
+        const toCol = to.charCodeAt(0) - 97;
+        const idx = toRow * 8 + toCol;
+        const squares = el.querySelectorAll('.square');
+        const target = squares[idx];
+        if (target) {
+          const hasPiece = board[`${toRow},${toCol}`];
+          target.classList.add(hasPiece ? 'legal-capture' : 'legal-move');
+        }
+      }
+    });
+  }
+
+  async function onSquareClick(row, col) {
+    if (!gameActive) return;
+
+    const key = `${row},${col}`;
+    const uci = posToUci(row, col);
+
+    // If a square is already selected
+    if (selectedSquare) {
+      const fromUci = posToUci(...selectedSquare.split(',').map(Number));
+      const moveUci = fromUci + uci;
+      const promMove = moveUci + 'q'; // auto-promote to queen
+
+      // Check if this is a valid legal move
+      const isLegal = legalMoves.some(m =>
+        m === moveUci || m === promMove || m.startsWith(moveUci)
+      );
+
+      if (isLegal) {
+        // Make the move
+        await submitMove(moveUci);
+        selectedSquare = null;
+        legalMoves = [];
+        return;
+      }
+    }
+
+    // Select piece
+    const piece = boardData[key];
+    if (piece && piece.color === playerColor) {
+      selectedSquare = key;
+      // Fetch legal moves
+      const data = await api('/api/legal_moves', { square: uci });
+      legalMoves = data.moves || [];
+      renderBoard(boardData);
+    } else {
+      selectedSquare = null;
+      legalMoves = [];
+      renderBoard(boardData);
+    }
+  }
+
+  async function submitMove(moveUci) {
+    setThinking(true);
+    const data = await api('/api/move', { move: moveUci });
+    setThinking(false);
+
+    if (data.error) {
+      console.error(data.error);
+      return;
+    }
+
+    boardData = data.board;
+    if (data.ai_move) {
+      const fm = data.ai_move.slice(0, 2), to = data.ai_move.slice(2, 4);
+      lastMove = { from: squareToPos(fm), to: squareToPos(to) };
+    } else {
+      const from = moveUci.slice(0, 2), to = moveUci.slice(2, 4);
+      lastMove = { from: squareToPos(from), to: squareToPos(to) };
+    }
+
+    renderBoard(boardData);
+    updateStatus(data.status, data.turn);
+    if (data.eval !== undefined) updateEval(data.eval);
+    if (data.commentary) setCommentary(data.commentary, false);
+
+    // Update move history
+    await fetchMoveHistory();
+
+    if (data.status && (data.status.startsWith('checkmate') || data.status === 'stalemate' || data.status === 'insufficient_material')) {
+      gameActive = false;
+      showGameOver(data.status, data.analysis || '');
+    }
+  }
+
+  async function fetchMoveHistory() {
+    const data = await api('/api/moves_history');
+    if (data.history) updateMoveHistory(data.history);
+  }
+
+  function updateMoveHistory(history) {
+    movesHistory = history;
+    const el = document.getElementById('move-history');
+    if (!history.length) {
+      el.innerHTML = '<div style="color:var(--muted);font-size:0.7rem;">No moves yet</div>';
+      return;
+    }
+    let html = '';
+    for (let i = 0; i < history.length; i += 2) {
+      const num = Math.floor(i / 2) + 1;
+      const white = history[i] || '';
+      const black = history[i + 1] || '';
+      html += `<div class="move-row">
+        <span class="move-num">${num}.</span>
+        <span class="move-white">${white}</span>
+        <span class="move-black">${black}</span>
+      </div>`;
+    }
+    el.innerHTML = html;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function updateStatus(status, turn) {
+    const badge = document.getElementById('status-badge');
+    const text = document.getElementById('status-text');
+    const pawn = document.getElementById('turn-pawn');
+    const turnText = document.getElementById('turn-text');
+
+    badge.className = 'status-badge';
+
+    if (!status || status === 'ongoing') {
+      badge.classList.add('active');
+      text.textContent = `${turn === 'white' ? 'White' : 'Black'} to move`;
+      pawn.textContent = turn === 'white' ? '♙' : '♟';
+      turnText.textContent = turn === playerColor ? 'Your turn' : 'AI is thinking...';
+    } else if (status === 'check') {
+      badge.classList.add('check');
+      text.textContent = `${turn === 'white' ? 'White' : 'Black'} in check!`;
+      pawn.textContent = '⚠';
+      turnText.textContent = 'Check! Get your king to safety.';
+    } else {
+      badge.classList.add('over');
+      text.textContent = 'Game over';
+      turnText.textContent = 'Game complete';
+    }
+  }
+
+  function updateEval(evalScore) {
+    const fill = document.getElementById('eval-fill');
+    const val = document.getElementById('eval-value');
+    // Clamp to [-1000, 1000] and map to 0-100%
+    const clamped = Math.max(-1000, Math.min(1000, evalScore));
+    const pct = ((clamped + 1000) / 2000) * 100;
+    fill.style.width = pct + '%';
+    const display = (evalScore / 100).toFixed(1);
+    val.textContent = evalScore >= 0 ? `+${display}` : display;
+  }
+
+  function setCommentary(text, loading) {
+    const box = document.getElementById('commentary-box');
+    box.classList.toggle('loading', loading);
+    box.textContent = text;
+  }
+
+  function setThinking(thinking) {
+    document.getElementById('thinking-indicator').style.display = thinking ? 'inline' : 'none';
+    if (thinking) {
+      document.getElementById('turn-text').textContent = 'AI thinking';
+      setCommentary('Analyzing position...', true);
+    }
+  }
+
+  async function undoMove() {
+    if (!gameActive) return;
+    const data = await api('/api/undo', {});
+    if (data.success) {
+      boardData = data.board;
+      lastMove = { from: null, to: null };
+      selectedSquare = null;
+      legalMoves = [];
+      renderBoard(boardData);
+      updateStatus(data.status, data.turn);
+      await fetchMoveHistory();
+      setCommentary('Move undone. Your turn!', false);
+    }
+  }
+
+  async function getHint() {
+    if (!gameActive) return;
+    document.getElementById('hint-placeholder').style.display = 'none';
+    const hintBox = document.getElementById('hint-box');
+    hintBox.classList.add('visible');
+    document.getElementById('hint-text').textContent = 'Consulting Gemini...';
+    const data = await api('/api/hint', {});
+    document.getElementById('hint-text').textContent = data.hint || 'No hint available.';
+  }
+
+  function showGameOver(status, analysis) {
+    const overlay = document.getElementById('game-over-overlay');
+    const icon = document.getElementById('game-over-icon');
+    const title = document.getElementById('game-over-title');
+    const subtitle = document.getElementById('game-over-subtitle');
+    const analysisEl = document.getElementById('game-over-analysis');
+
+    if (status.includes('white')) {
+      icon.textContent = '♔'; title.textContent = 'White Wins!';
+      subtitle.textContent = status === 'checkmate_white' ? 'Checkmate!' : 'Victory';
+    } else if (status.includes('black')) {
+      icon.textContent = '♚'; title.textContent = 'Black Wins!';
+      subtitle.textContent = 'Checkmate!';
+    } else {
+      icon.textContent = '🤝'; title.textContent = "It's a Draw";
+      subtitle.textContent = status === 'stalemate' ? 'Stalemate' : 'Insufficient material';
+    }
+
+    analysisEl.innerHTML = `<div class="gemini-badge">Gemini Analysis</div>${analysis || 'Good game!'}`;
+    overlay.classList.add('visible');
+  }
+
+  function closeOverlay() {
+    document.getElementById('game-over-overlay').classList.remove('visible');
+  }
+
+  // Init
+  renderBoard({});
+</script>
+</body>
+</html>
